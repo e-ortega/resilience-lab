@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Caller.Api/Caller.Api.csproj" />
+    <Project Path="src/Downstream.Api/Downstream.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Caller.Tests/Caller.Tests.csproj" />
+    <Project Path="tests/Downstream.Tests/Downstream.Tests.csproj" />
+  </Folder>
+</Solution>

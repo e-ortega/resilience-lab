@@ -1,0 +1,97 @@
+# Requests para la extensión REST Client de VS Code.
+# Primero levantar las dos APIs (ver README.md).
+
+@caller = http://localhost:5000
+@downstream = http://localhost:5100
+
+### ───────────── Caller ─────────────
+
+### Cotización (llama a GET /api/prices/{id} del Downstream)
+GET {{caller}}/api/quotes/item-1
+
+### Pedido sin Idempotency-Key (cada llamada crea uno nuevo)
+POST {{caller}}/api/orders
+Content-Type: application/json
+
+{ "productId": "p-1", "quantity": 2 }
+
+### Pedido con Idempotency-Key (repetirlo devuelve el mismo pedido, 200 en vez de 201)
+POST {{caller}}/api/orders
+Content-Type: application/json
+Idempotency-Key: demo-key-001
+
+{ "productId": "p-1", "quantity": 2 }
+
+### ───────────── Downstream directo ─────────────
+
+GET {{downstream}}/api/prices/item-1
+
+### ───────────── Control de caos (Downstream) ─────────────
+
+### Ver el modo actual
+GET {{downstream}}/chaos
+
+### Sano
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "none" }
+
+### 30% de errores 500, con semilla para poder repetir la corrida
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "error-rate", "errorRatePercent": 30, "seed": 42 }
+
+### Latencia fija de 2 s
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "latency", "latencyMs": 2000 }
+
+### Latencia aleatoria entre 200 ms y 3 s
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "latency", "latencyMs": 200, "latencyMaxMs": 3000, "seed": 7 }
+
+### Caído: 503 siempre (retryAfterSeconds es opcional)
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "down", "retryAfterSeconds": 5 }
+
+### Throttling: 429 con Retry-After
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "throttle", "retryAfterSeconds": 3 }
+
+### Flapping: 10 s sano, 10 s caído, y así
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "flapping", "flappingIntervalSeconds": 10 }
+
+### Falla de red: corta la conexión sin responder
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "connection-reset" }
+
+### Caos solo en precios (los pedidos siguen sanos)
+POST {{downstream}}/chaos
+Content-Type: application/json
+
+{ "mode": "down", "routes": ["/api/prices"] }
+
+### ───────────── Contadores del Downstream ─────────────
+
+### Intentos que llegaron de verdad (por ruta, por resultado, por llave) y pedidos creados
+GET {{downstream}}/chaos/stats
+
+### Intentos de una llave concreta
+GET {{downstream}}/chaos/stats/keys/demo-key-001
+
+### Reiniciar contadores (antes de cada experimento)
+POST {{downstream}}/chaos/stats/reset
